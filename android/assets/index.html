@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuzee</title>
+<style>
+@font-face { font-family: Next; font-weight: 400; src: url(fonts/atkinson-hyperlegible-next-latin-400-normal.woff2) }
+@font-face { font-family: Next; font-weight: 600; src: url(fonts/atkinson-hyperlegible-next-latin-600-normal.woff2) }
+@font-face { font-family: Next; font-weight: 700; src: url(fonts/atkinson-hyperlegible-next-latin-700-normal.woff2) }
+@font-face { font-family: Mono; font-weight: 500; src: url(fonts/atkinson-hyperlegible-mono-latin-500-normal.woff2) }
+@font-face { font-family: Mono; font-weight: 700; src: url(fonts/atkinson-hyperlegible-mono-latin-700-normal.woff2) }
+
+:root { --blue: #1b3fcb; --ground: #eef1f8; --ink: #111c44; --muted: #46517a; --line: #6b769b; --track: #b9c4e6; --word: #ffd93d }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--ground); color: var(--ink); font: 400 16px/1.35 Next, sans-serif; -webkit-user-select: none; user-select: none }
+button, input { font: inherit; color: inherit }
+:focus-visible { outline: 3px solid #ffb800; outline-offset: 2px }
+h1, p { margin: 0 }
+
+.panel { background: var(--blue); color: #fff }
+.column { width: 100%; max-width: 480px; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column }
+.panel .column { padding-top: 28px; padding-bottom: 24px }
+/* Separación con márgenes: `gap` en flex falta en WebView anteriores a 84. */
+.panel .column > * + *, .form > * + * { margin-top: 20px }
+.field > * + * { margin-top: 8px }
+.row > * + *, .strength > * + * { margin-left: 16px }
+.actions > * + * { margin-left: 12px }
+h1 { font-size: 22px; line-height: 28px }
+#password { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); font: 500 31px/44px Mono, monospace; text-align: center }
+#password .word { color: var(--word); font-weight: 700 }
+#password .empty { color: #8fa3ec }
+#password .rolling { color: #b9c6f7 }
+.strength { display: flex; justify-content: space-between; align-items: baseline }
+#level, #count { font-size: 22px; font-weight: 700 }
+#detail { text-align: right }
+
+.form { flex: 1; padding-top: 24px }
+label { font-weight: 600 }
+.field { display: flex; flex-direction: column }
+#word { height: 52px; width: 100%; padding: 0 16px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font-size: 18px; -webkit-user-select: text; user-select: text }
+#hint { min-height: 40px; font-size: 15px; line-height: 20px; color: var(--muted) }
+.row { display: flex; justify-content: space-between; align-items: center }
+.symbols { min-height: 48px }
+.symbols small { display: block; font: 500 15px/1.35 Mono, monospace; color: var(--muted) }
+
+#length { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 44px; margin: 2px 0 0; background: transparent }
+#length::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--track) }
+#length::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--blue) }
+#symbols { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 56px; height: 32px; margin: 0; border-radius: 16px; background: var(--line) }
+#symbols::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s }
+#symbols:checked { background: var(--blue) }
+#symbols:checked::after { transform: translateX(24px) }
+
+.actions { flex-direction: row; padding-top: 16px; padding-bottom: 28px }
+.actions button { flex: 1; min-height: 56px; border: 2px solid var(--blue); border-radius: 28px; background: transparent; color: var(--blue); font-size: 17px; font-weight: 600 }
+.actions button:active { background: #d9e0f6 }
+.actions #copy { background: var(--blue); color: #fff }
+.actions #copy:active { background: #15329f }
+@media (prefers-reduced-motion: reduce) { #symbols::after { transition: none } }
+</style>
+</head>
+<body>
+<header class="panel">
+  <div class="column">
+    <h1>Fuzee</h1>
+    <div id="password" role="img"></div>
+    <div class="strength" aria-live="polite"><span id="level"></span><span id="detail"></span></div>
+  </div>
+</header>
+<main class="column form">
+  <div class="field">
+    <label for="word">Palabra base</label>
+    <input id="word" type="text" maxlength="24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <p id="hint"></p>
+  </div>
+  <div>
+    <div class="row"><label for="length">Cantidad de caracteres</label><span id="count"></span></div>
+    <input id="length" type="range" min="8" max="40" value="20">
+  </div>
+  <div class="row symbols">
+    <label for="symbols">Incluir símbolos<small aria-hidden="true">! # $ % &amp; * + ? @ =</small></label>
+    <input id="symbols" type="checkbox" checked>
+  </div>
+</main>
+<footer class="column actions">
+  <button type="button" id="again">Generar otra</button>
+  <button type="button" id="copy">Copiar</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const MAX = 40;
+const cells = Array.from({ length: MAX }, () => $('password').appendChild(document.createElement('span')));
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const NOISE = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let current, rolling, copied;
+
+// Desde `settled` en adelante muestra ruido decorativo, no la contraseña.
+function paint(settled) {
+  cells.forEach((cell, i) => {
+    const used = i < current.text.length;
+    const roll = used && i >= settled;
+    cell.textContent = !used ? '·' : roll ? NOISE[Math.floor(Math.random() * NOISE.length)] : current.text[i];
+    cell.className = !used ? 'empty' : roll ? 'rolling' : current.mask[i] === '1' ? 'word' : '';
+  });
+}
+
+function hint(own) {
+  if (!current.wordLen) return 'Sin palabra, la contraseña es toda al azar.';
+  if (current.wordLen > own) {
+    const more = current.text.length < MAX ? ' Sube la cantidad para usar más.' : '';
+    return `Con este largo entran las primeras ${own} letras.${more}`;
+  }
+  return 'Tus letras van en amarillo, repartidas entre caracteres al azar.';
+}
+
+function update() {
+  clearInterval(rolling);
+  current = JSON.parse(Fuzee.generate($('word').value, Number($('length').value), $('symbols').checked));
+  const own = [...current.mask].filter((m) => m === '1').length;
+  const { bits, text } = current;
+  $('count').textContent = text.length;
+  $('level').textContent = bits < 50 ? 'Débil' : bits < 70 ? 'Aceptable' : bits < 90 ? 'Fuerte' : 'Muy fuerte';
+  $('detail').textContent = bits < 50 ? 'Sube la cantidad de caracteres' : `${text.length - own} caracteres al azar`;
+  $('hint').textContent = hint(own);
+  $('password').setAttribute('aria-label', 'Contraseña: ' + [...text].join(' '));
+  $('copy').textContent = 'Copiar';
+  paint(MAX);
+}
+
+function again() {
+  update();
+  if (calm.matches) return;
+  let settled = 0;
+  paint(settled);
+  rolling = setInterval(() => {
+    settled += 2;
+    paint(settled);
+    if (settled >= current.text.length) clearInterval(rolling);
+  }, 28);
+}
+
+function copy() {
+  Fuzee.copy(current.text);
+  $('copy').textContent = 'Copiada';
+  clearTimeout(copied);
+  copied = setTimeout(() => { $('copy').textContent = 'Copiar'; }, 2000);
+}
+
+for (const id of ['word', 'length', 'symbols']) $(id).addEventListener('input', update);
+$('word').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+$('again').addEventListener('click', again);
+$('copy').addEventListener('click', copy);
+update();
+</script>
+</body>
+</html>

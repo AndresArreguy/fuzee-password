@@ -1,0 +1,8 @@
+/target
+/build
+
+# Claves de firma: nunca van al repositorio.
+*.keystore
+*.jks
+*.p12
+*.apk

@@ -1,0 +1,9 @@
+<resources>
+    <color name="blue">#1B3FCB</color>
+    <color name="ground">#EEF1F8</color>
+    <style name="Fuzee" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@color/blue</item>
+        <item name="android:colorAccent">@color/blue</item>
+    </style>
+</resources>
