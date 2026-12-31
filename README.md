@@ -74,6 +74,8 @@ cargo test
 
 `build.sh` firma con una clave de desarrollo. Para firmar con la tuya, define `FUZEE_KEYSTORE` (ruta) y `FUZEE_KEYSTORE_PASS` (contraseña). Nunca subas esa clave al repositorio.
 
-## Créditos
+## Licencia y créditos
 
-Tipografías [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) y Mono, elegidas porque distinguen bien `0` de `O` y `l` de `1`. Se distribuyen con la [SIL Open Font License](android/assets/fonts/OFL.txt).
+El código usa la [licencia MIT](LICENSE).
+
+Las tipografías [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) y [Mono](https://github.com/googlefonts/atkinson-hyperlegible-next-mono), elegidas porque distinguen bien `0` de `O` y `l` de `1`, tienen su propia licencia, la SIL Open Font License ([Next](android/assets/fonts/OFL.txt), [Mono](android/assets/fonts/OFL-Mono.txt)).
