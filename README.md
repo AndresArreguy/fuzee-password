@@ -20,13 +20,16 @@ Escribes una palabra, eliges de 8 a 40 caracteres y decides si lleva símbolos. 
 
 Requiere Android 8 o posterior.
 
+Cuando hay una versión nueva, la app te muestra un botón para actualizarla. La primera vez, Android te pedirá permiso para que Fuzee instale apps. Al actualizarse la app se cierra, así que copia antes la contraseña que tengas en pantalla.
+
 Fuzee no guarda las contraseñas y no puede volver a generar una anterior. Cópiala a tu gestor de contraseñas antes de generar otra.
 
 ## Seguridad
 
 - **La palabra no cuenta como protección.** Cambiar `a` por `4` no frena a quien descifra contraseñas. Por eso la palabra ocupa como máximo el 40 % y el nivel que ves se calcula solo con los caracteres al azar.
 - **El azar viene del sistema.** Se usa el generador criptográfico de Android, sin favorecer ningún carácter.
-- **Sin internet.** La app no pide ningún permiso, tampoco el de red.
+- **Internet solo para actualizarse.** Al abrirse, la app pregunta a GitHub cuál es la última versión. No envía tu palabra ni tus contraseñas, y la pantalla que las muestra tiene bloqueado el acceso a la red. Como en cualquier visita, GitHub ve tu dirección IP.
+- **Actualizaciones firmadas.** Android solo instala una versión nueva si está firmada con la misma clave que la que ya tienes.
 - **Sin rastros propios.** No guarda la palabra ni la contraseña, y le pide al teclado que no aprenda lo que escribes.
 - **Portapapeles.** Lo copiado se marca como sensible, así Android 13 y posteriores no lo muestran en pantalla. Sigue en el portapapeles hasta que copies otra cosa o Android lo borre.
 
@@ -47,6 +50,7 @@ Fuzee no pasó por una auditoría de seguridad externa.
 | Puente | [`src/android.rs`](src/android.rs) | Expone el generador a Android |
 | Pantalla | [`android/assets/index.html`](android/assets/index.html) | La interfaz, incluida en la app |
 | App | [`MainActivity.java`](android/java/app/fuzee/MainActivity.java) | Muestra la pantalla y copia al portapapeles |
+| Actualizador | [`Updater.java`](android/java/app/fuzee/Updater.java) | Busca e instala la última release |
 
 ## Compilar
 
@@ -73,6 +77,14 @@ cargo test
 ```
 
 `build.sh` firma con una clave de desarrollo. Para firmar con la tuya, define `FUZEE_KEYSTORE` (ruta) y `FUZEE_KEYSTORE_PASS` (contraseña). Nunca subas esa clave al repositorio.
+
+## Publicar una versión
+
+1. Sube `versionCode` y `versionName` en [`AndroidManifest.xml`](android/AndroidManifest.xml), y `version` en `Cargo.toml`.
+2. Compila con la clave de firma de siempre. Con otra, Android rechaza la actualización.
+3. Crea una release con la etiqueta `v` más el número de versión, por ejemplo `v0.3.0`, y adjunta el APK con el nombre `fuzee.apk`.
+
+La app ignora los borradores y las versiones preliminares.
 
 ## Licencia y créditos
 

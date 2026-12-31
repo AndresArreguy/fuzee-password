@@ -18,3 +18,18 @@ pub extern "system" fn Java_app_fuzee_MainActivity_generate(
     let json = crate::generate(&word, len, symbols != 0).to_json();
     env.new_string(json).map_or(std::ptr::null_mut(), JString::into_raw)
 }
+
+/// `static native boolean isNewer(String candidate, String installed)`
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_fuzee_MainActivity_isNewer(
+    mut env: JNIEnv,
+    _class: JClass,
+    candidate: JString,
+    installed: JString,
+) -> jboolean {
+    let mut text = |s: &JString| env.get_string(s).map(String::from);
+    match (text(&candidate), text(&installed)) {
+        (Ok(candidate), Ok(installed)) => crate::is_newer(&candidate, &installed).into(),
+        _ => 0,
+    }
+}

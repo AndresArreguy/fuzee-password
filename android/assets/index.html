@@ -26,7 +26,11 @@ h1, p { margin: 0 }
 .field > * + * { margin-top: 8px }
 .row > * + *, .strength > * + * { margin-left: 16px }
 .actions > * + * { margin-left: 12px }
+.title { display: flex; justify-content: space-between; align-items: center; height: 28px }
 h1 { font-size: 22px; line-height: 28px }
+#update { height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #fff; color: var(--blue); font-size: 16px; font-weight: 600 }
+#update:active { background: #d9e0f6 }
+#update:disabled { background: transparent; color: #fff; padding-right: 0 }
 #password { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); font: 500 31px/44px Mono, monospace; text-align: center }
 #password .word { color: var(--word); font-weight: 700 }
 #password .empty { color: #8fa3ec }
@@ -63,7 +67,7 @@ label { font-weight: 600 }
 <body>
 <header class="panel">
   <div class="column">
-    <h1>Fuzee</h1>
+    <div class="title"><h1>Fuzee</h1><button type="button" id="update" hidden></button></div>
     <div id="password" role="img"></div>
     <div class="strength" aria-live="polite"><span id="level"></span><span id="detail"></span></div>
   </div>
@@ -147,11 +151,26 @@ function copy() {
   copied = setTimeout(() => { $('copy').textContent = 'Copiar'; }, 2000);
 }
 
+// La llama la app cuando encuentra una versión nueva o falla al instalarla.
+function showUpdate(state, version) {
+  $('update').textContent = state === 'failed' ? 'No se pudo, reintentar' : `Actualizar a ${version}`;
+  $('update').disabled = false;
+  $('update').hidden = false;
+}
+
+function installUpdate() {
+  $('update').textContent = 'Descargando…';
+  $('update').disabled = true;
+  Fuzee.installUpdate();
+}
+
 for (const id of ['word', 'length', 'symbols']) $(id).addEventListener('input', update);
 $('word').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 $('again').addEventListener('click', again);
 $('copy').addEventListener('click', copy);
+$('update').addEventListener('click', installUpdate);
 update();
+Fuzee.ready();
 </script>
 </body>
 </html>

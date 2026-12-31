@@ -6,6 +6,8 @@ import android.content.ClipboardManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -13,13 +15,26 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
+import org.json.JSONException;
+
+import java.io.IOException;
+
 /** Muestra la pantalla y la conecta con el generador, que está en Rust. */
 public class MainActivity extends Activity {
     static {
         System.loadLibrary("fuzee");
     }
 
+    private static final long CHECK_EVERY_MS = 12 * 60 * 60 * 1000;
+
     static native String generate(String word, int len, boolean symbols);
+
+    static native boolean isNewer(String candidate, String installed);
+
+    private WebView web;
+    private boolean pageReady;
+    private long lastCheck;
+    private volatile Updater.Release update;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -33,7 +48,7 @@ public class MainActivity extends Activity {
             setRecentsScreenshotEnabled(false);
         }
 
-        WebView web = new WebView(this) {
+        web = new WebView(this) {
             @Override
             public InputConnection onCreateInputConnection(EditorInfo info) {
                 InputConnection connection = super.onCreateInputConnection(info);
@@ -53,12 +68,75 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Fuzee");
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
+        Updater.onFailure = () -> showUpdate("failed");
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Para cuando la app queda abierta varios días.
+        if (pageReady && SystemClock.elapsedRealtime() - lastCheck > CHECK_EVERY_MS) {
+            checkForUpdate();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        Updater.onFailure = null;
+        web.destroy();
+        super.onDestroy();
+    }
+
+    private void checkForUpdate() {
+        lastCheck = SystemClock.elapsedRealtime();
+        new Thread(() -> {
+            try {
+                update = Updater.check(this);
+                if (update != null) {
+                    showUpdate("available");
+                }
+            } catch (IOException | JSONException e) {
+                // Sin conexión no hay nada que avisar: se vuelve a intentar al abrir la app.
+                Log.i("Fuzee", "No se pudo buscar actualizaciones", e);
+            }
+        }).start();
+    }
+
+    private void showUpdate(String state) {
+        Updater.Release release = update;
+        runOnUiThread(() -> {
+            if (release != null && !isDestroyed()) {
+                // `isNewer` ya comprobó que la versión son solo números y puntos.
+                web.evaluateJavascript("showUpdate('" + state + "', '" + release.version + "')", null);
+            }
+        });
     }
 
     private final class Bridge {
         @JavascriptInterface
         public String generate(String word, int len, boolean symbols) {
             return MainActivity.generate(word, len, symbols);
+        }
+
+        /** La pantalla ya puede mostrar avisos. */
+        @JavascriptInterface
+        public void ready() {
+            runOnUiThread(() -> {
+                pageReady = true;
+                checkForUpdate();
+            });
+        }
+
+        @JavascriptInterface
+        public void installUpdate() {
+            new Thread(() -> {
+                try {
+                    Updater.install(MainActivity.this, update);
+                } catch (IOException | RuntimeException e) {
+                    Log.w("Fuzee", "No se pudo actualizar", e);
+                    showUpdate("failed");
+                }
+            }).start();
         }
 
         @JavascriptInterface

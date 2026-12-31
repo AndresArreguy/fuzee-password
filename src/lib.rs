@@ -144,6 +144,26 @@ impl Password {
     }
 }
 
+/// Si `candidate` es una versión posterior a `installed`. Solo acepta números
+/// separados por puntos; cualquier otra cosa no cuenta como versión nueva.
+pub fn is_newer(candidate: &str, installed: &str) -> bool {
+    fn parse(version: &str) -> Option<Vec<u32>> {
+        let mut parts = version
+            .split('.')
+            .map(|part| {
+                let digits = !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit());
+                digits.then(|| part.parse().ok()).flatten()
+            })
+            .collect::<Option<Vec<u32>>>()?;
+        // 1.0 y 1.0.0 son la misma versión.
+        while parts.last() == Some(&0) {
+            parts.pop();
+        }
+        Some(parts)
+    }
+    matches!((parse(candidate), parse(installed)), (Some(c), Some(i)) if c > i)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,6 +224,16 @@ mod tests {
         assert_eq!(generate("", 0, true).text.len(), MIN_LEN);
         assert_eq!(generate("", 999, true).text.len(), MAX_LEN);
         assert_eq!(clean("Ñandú Azul!"), b"nanduazul");
+    }
+
+    #[test]
+    fn compares_versions_by_number() {
+        assert!(is_newer("0.2.1", "0.2.0"));
+        assert!(is_newer("0.10.0", "0.9.9"));
+        assert!(is_newer("1.0", "0.9.9"));
+        for not_newer in ["0.2.0", "0.1.9", "0.2", "", "0.3-beta", "+1.0", "1..0", "9');x('", "99999999999"] {
+            assert!(!is_newer(not_newer, "0.2.0"), "{not_newer}");
+        }
     }
 
     #[test]
